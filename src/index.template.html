@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chain Reaction — Last-Letter Word Chain</title>
+<style>
+  :root {
+    --bg: #f7f4ee;
+    --ink: #22201c;
+    --muted: #6f6a5e;
+    --card: #fffdf8;
+    --line: #e3ddd0;
+    --accent: #0f7a4d;
+    --accent-soft: #dff3e6;
+    --amber: #e8590c;
+    --amber-soft: #fdeeda;
+    --red: #c92a2a;
+    --red-soft: #fdecec;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+  }
+  .wrap { width: 100%; max-width: 720px; padding: 20px 16px 48px; }
+  header { text-align: center; margin: 8px 0 18px; }
+  header h1 { margin: 0; font-size: 34px; letter-spacing: 1px; }
+  header h1 .dot { color: var(--accent); }
+  header p { margin: 6px 0 0; color: var(--muted); font-size: 15px; }
+  .best { margin-top: 8px; font-size: 13px; color: var(--muted); }
+  .best b { color: var(--ink); }
+
+  .timer { height: 10px; background: var(--line); border-radius: 99px; overflow: hidden; margin: 0 0 6px; }
+  .timer .fill { height: 100%; width: 100%; background: var(--accent); border-radius: 99px; transition: width .1s linear; }
+  .timer.low .fill { background: var(--red); }
+  .timer-row { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-bottom: 14px; }
+  .timer-row b { color: var(--ink); }
+
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; text-align: center; }
+  .stat .label { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .stat .value { font-size: 26px; font-weight: 800; line-height: 1.15; }
+  .stat.combo .value { color: var(--amber); }
+
+  .current { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 16px; text-align: center; margin-bottom: 12px; }
+  .current .hint { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .current .word { font-size: 44px; font-weight: 800; letter-spacing: .04em; line-height: 1.1; word-break: break-all; }
+  .current .word .last { color: var(--accent); }
+  .current .need { margin-top: 10px; font-size: 17px; }
+  .current .need .big { display: inline-block; min-width: 34px; padding: 2px 8px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); font-weight: 800; font-size: 20px; }
+
+  .play-row { display: flex; gap: 10px; margin-bottom: 10px; }
+  #guess { flex: 1; font-size: 20px; padding: 13px 14px; border: 2px solid var(--line); border-radius: var(--radius); background: #fff; color: var(--ink); outline: none; }
+  #guess:focus { border-color: var(--accent); }
+  button { font-size: 17px; font-weight: 700; border: none; border-radius: var(--radius); padding: 13px 20px; cursor: pointer; }
+  #go { background: var(--accent); color: #fff; }
+  #go:disabled { opacity: .5; cursor: default; }
+  #swap { background: var(--amber-soft); color: var(--amber); width: 100%; }
+  #swap:disabled { opacity: .45; cursor: default; }
+  .swap-row { margin-bottom: 10px; }
+  .swap-note { font-size: 12px; color: var(--muted); text-align: center; margin-top: 5px; }
+
+  #feedback { min-height: 24px; text-align: center; font-size: 15px; font-weight: 600; margin-bottom: 12px; }
+  #feedback.ok { color: var(--accent); }
+  #feedback.err { color: var(--red); }
+
+  .chain { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+  .chain h2 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  #chain-list { display: flex; flex-wrap: wrap; gap: 8px; min-height: 34px; align-items: center; }
+  .chip { background: var(--accent-soft); color: var(--accent); border-radius: 99px; padding: 5px 12px; font-weight: 700; font-size: 15px; }
+  .chip .pts { font-weight: 400; font-size: 12px; opacity: .8; }
+  .chip.start { background: #e8e4da; color: var(--muted); }
+  .empty-note { color: var(--muted); font-size: 14px; }
+
+  .overlay { position: fixed; inset: 0; background: rgba(34, 32, 28, .55); display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 10; }
+  .overlay.hidden { display: none; }
+  .panel { background: var(--card); border-radius: 18px; padding: 28px 24px; max-width: 480px; width: 100%; text-align: center; box-shadow: 0 18px 50px rgba(0,0,0,.25); }
+  .panel h2 { margin: 0 0 10px; font-size: 28px; }
+  .panel p { color: var(--muted); font-size: 15px; line-height: 1.55; margin: 8px 0; }
+  .panel .rules { text-align: left; background: var(--bg); border-radius: 12px; padding: 12px 16px; margin: 14px 0; }
+  .panel .rules li { margin: 6px 0; font-size: 15px; line-height: 1.5; }
+  .panel .big-score { font-size: 52px; font-weight: 800; line-height: 1; margin: 8px 0; }
+  .panel .end-stats { display: flex; justify-content: center; gap: 22px; margin: 12px 0 4px; font-size: 14px; color: var(--muted); }
+  .panel .end-stats b { display: block; font-size: 22px; color: var(--ink); }
+  .panel button { background: var(--accent); color: #fff; margin-top: 14px; padding: 14px 28px; font-size: 18px; }
+  .kbd-hint { font-size: 12px; color: var(--muted); margin-top: 12px; }
+  footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 18px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>CHAIN REACTION<span class="dot">.</span></h1>
+    <p>The last-letter word chain game. 90 seconds, one chain, no mercy.</p>
+    <div class="best">Best score: <b id="best">0</b></div>
+  </header>
+
+  <div class="timer" id="timer-bar"><div class="fill" id="timer-fill"></div></div>
+  <div class="timer-row"><span>Time left: <b id="time-left">90s</b></span><span>Round: 90 seconds</span></div>
+
+  <div class="stats">
+    <div class="stat"><div class="label">Score</div><div class="value" id="score">0</div></div>
+    <div class="stat combo"><div class="label">Streak &times;mult</div><div class="value" id="streak">0 &middot; &times;1</div></div>
+    <div class="stat"><div class="label">Words</div><div class="value" id="words">0</div></div>
+  </div>
+
+  <div class="current">
+    <div class="hint">Current word</div>
+    <div class="word" id="current-word">&mdash;</div>
+    <div class="need">Your word must start with <span class="big" id="need-letter">&mdash;</span></div>
+  </div>
+
+  <div class="play-row">
+    <input id="guess" type="text" placeholder="Type your word, then Enter" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="12">
+    <button id="go">GO</button>
+  </div>
+  <div id="feedback"></div>
+
+  <div class="swap-row">
+    <button id="swap">Swap start word (1 per game)</button>
+    <div class="swap-note">Stuck on a nasty letter? Swap it for a fresh word — your streak resets.</div>
+  </div>
+
+  <div class="chain">
+    <h2>Your chain</h2>
+    <div id="chain-list"><span class="empty-note">No words yet — start the chain!</span></div>
+  </div>
+
+  <footer>Chain Reaction &middot; 100% offline, no sign-up, no ads &middot; Dictionary: 14,370 common English words</footer>
+</div>
+
+<div class="overlay" id="start-overlay">
+  <div class="panel">
+    <h2>How to play</h2>
+    <ol class="rules">
+      <li>Type a word that starts with the <b>last letter</b> of the word on screen.</li>
+      <li>Longer words and longer streaks earn more points; rare letters <b>J, Q, X, Z</b> pay +2 each.</li>
+      <li>You have <b>90 seconds</b> — chain as many real words as you can. No repeats.</li>
+    </ol>
+    <p>Example: <b>planet</b> &rarr; <b>train</b> &rarr; <b>noble</b> &rarr; <b>eagle</b>&hellip;</p>
+    <button id="start-btn">Start the chain</button>
+    <div class="kbd-hint">Tip: press Enter to submit. One Swap per game if you get stuck.</div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="end-overlay">
+  <div class="panel">
+    <h2>Time&rsquo;s up!</h2>
+    <div class="big-score" id="final-score">0</div>
+    <div class="end-stats">
+      <span><b id="final-words">0</b>words</span>
+      <span><b id="final-streak">0</b>best streak</span>
+      <span><b id="final-longest">&mdash;</b>longest word</span>
+    </div>
+    <p id="end-note"></p>
+    <button id="again-btn">Play again</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* Dictionary: 14,370 common English words (3-8 letters), built from the public
+   google-20000-english frequency list, plus a handful of hand-verified rare-letter
+   words. See words/dictionary.json and scripts/build.mjs. */
+const WORDS = __DICT_JSON__;
+const START_WORDS = __STARTS_JSON__;
+const WORD_SET = new Set(WORDS);
+const RARE = new Set(["j", "q", "x", "z"]);
+const ROUND_MS = 90000;
+
+function normalizeWord(s) { return (s || "").trim().toLowerCase(); }
+
+function validateWord(word, state) {
+  if (!word) return { ok: false, msg: "Type a word first." };
+  if (word.length < 3) return { ok: false, msg: "Words need at least 3 letters." };
+  if (!/^[a-z]+$/.test(word)) return { ok: false, msg: "Letters only — no spaces or symbols." };
+  if (state.chain.length > 0 && word[0] !== state.requiredLetter)
+    return { ok: false, msg: "Must start with \u201C" + state.requiredLetter.toUpperCase() + "\u201D." };
+  if (!WORD_SET.has(word)) return { ok: false, msg: "Not in the dictionary — try another word." };
+  if (state.used.has(word)) return { ok: false, msg: "Already used — try another word." };
+  return { ok: true };
+}
+
+function scoreWord(word, streak) {
+  const mult = Math.min(5, 1 + Math.floor(streak / 3));
+  let rare = 0;
+  for (const ch of word) if (RARE.has(ch)) rare += 2;
+  return { points: word.length * mult + rare, mult: mult, rare: rare };
+}
+
+function pickStartWord(random) {
+  return START_WORDS[Math.floor(random() * START_WORDS.length)];
+}
+
+function createGame(opts) {
+  opts = opts || {};
+  const random = opts.random || Math.random;
+  const state = {
+    status: "idle",           // idle | playing | over
+    current: "",              // word on screen
+    requiredLetter: "",
+    chain: [],                // {w, pts, start?}
+    used: new Set(),
+    score: 0,
+    streak: 0,
+    bestStreak: 0,
+    timeLeft: ROUND_MS,
+    swapsLeft: 1,
+    lastMsg: "",
+    lastOk: null
+  };
+
+  function start() {
+    state.status = "playing";
+    state.chain = [];
+    state.used = new Set();
+    state.score = 0;
+    state.streak = 0;
+    state.bestStreak = 0;
+    state.timeLeft = ROUND_MS;
+    state.swapsLeft = 1;
+    state.current = pickStartWord(random);
+    state.requiredLetter = state.current[state.current.length - 1];
+    state.chain.push({ w: state.current, pts: 0, start: true });
+    state.used.add(state.current);
+    state.lastMsg = "";
+    state.lastOk = null;
+    return state;
+  }
+
+  function submit(raw) {
+    if (state.status !== "playing") return { ok: false, msg: "Press Start to play." };
+    const word = normalizeWord(raw);
+    const check = validateWord(word, state);
+    if (!check.ok) { state.lastMsg = check.msg; state.lastOk = false; return check; }
+    const s = scoreWord(word, state.streak);
+    state.streak += 1;
+    state.bestStreak = Math.max(state.bestStreak, state.streak);
+    state.score += s.points;
+    state.chain.push({ w: word, pts: s.points });
+    state.used.add(word);
+    state.current = word;
+    state.requiredLetter = word[word.length - 1];
+    state.lastMsg = "+" + s.points + " points" + (s.mult > 1 ? " (streak x" + s.mult + ")" : "") + (s.rare ? " — rare letters +" + s.rare : "") + "!";
+    state.lastOk = true;
+    return { ok: true, msg: state.lastMsg, points: s.points };
+  }
+
+  function swap() {
+    if (state.status !== "playing") return { ok: false, msg: "Press Start to play." };
+    if (state.swapsLeft <= 0) return { ok: false, msg: "Swap already used — no more left." };
+    let next = pickStartWord(random);
+    let guard = 0;
+    while (next === state.current && guard++ < 50) next = pickStartWord(random);
+    state.swapsLeft -= 1;
+    state.streak = 0;
+    state.current = next;
+    state.requiredLetter = next[next.length - 1];
+    state.chain.push({ w: next, pts: 0, start: true });
+    state.used.add(next);
+    state.lastMsg = "Fresh start: " + next + ". Streak reset.";
+    state.lastOk = true;
+    return { ok: true, msg: state.lastMsg };
+  }
+
+  function tick(ms) {
+    if (state.status !== "playing") return state;
+    state.timeLeft -= ms;
+    if (state.timeLeft <= 0) { state.timeLeft = 0; end(); }
+    return state;
+  }
+
+  function end() {
+    if (state.status === "over") return state;
+    state.status = "over";
+    return state;
+  }
+
+  function longestWord() {
+    let best = "";
+    for (const e of state.chain) if (e.w.length > best.length) best = e.w;
+    return best;
+  }
+
+  return { state: state, start: start, submit: submit, swap: swap, tick: tick, end: end, longestWord: longestWord };
+}
+
+/* ---- UI wiring (browser only) ---- */
+if (typeof document !== "undefined") {
+  const $ = function (id) { return document.getElementById(id); };
+  const game = createGame();
+  let timer = null;
+  let best = 0;
+  try { best = parseInt(localStorage.getItem("chain-reaction-best") || "0", 10) || 0; } catch (e) { best = 0; }
+  $("best").textContent = best;
+
+  function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+
+  function render() {
+    const s = game.state;
+    $("score").textContent = s.score;
+    const mult = Math.min(5, 1 + Math.floor(s.streak / 3));
+    $("streak").textContent = s.streak + " \u00B7 \u00D7" + mult;
+    $("words").textContent = Math.max(0, s.chain.length - 1);
+    $("time-left").textContent = Math.ceil(s.timeLeft / 1000) + "s";
+    $("timer-fill").style.width = (s.timeLeft / ROUND_MS * 100) + "%";
+    $("timer-bar").classList.toggle("low", s.timeLeft <= 10000 && s.status === "playing");
+    const w = s.current;
+    $("current-word").innerHTML = w
+      ? esc(w.slice(0, -1)) + '<span class="last">' + esc(w.slice(-1)) + "</span>"
+      : "&mdash;";
+    $("need-letter").textContent = s.requiredLetter ? s.requiredLetter.toUpperCase() : "\u2014";
+    const fb = $("feedback");
+    fb.textContent = s.lastMsg || "";
+    fb.className = s.lastOk === true ? "ok" : (s.lastOk === false ? "err" : "");
+    $("swap").disabled = s.swapsLeft <= 0 || s.status !== "playing";
+    $("go").disabled = s.status !== "playing";
+    $("guess").disabled = s.status !== "playing";
+    const list = $("chain-list");
+    const played = s.chain.filter(function (e) { return !e.start; });
+    if (s.chain.length === 0) {
+      list.innerHTML = '<span class="empty-note">No words yet — start the chain!</span>';
+    } else {
+      list.innerHTML = s.chain.map(function (e) {
+        if (e.start) return '<span class="chip start">' + esc(e.w) + " \u00B7 start</span>";
+        return '<span class="chip">' + esc(e.w) + ' <span class="pts">+' + e.pts + "</span></span>";
+      }).join("");
+    }
+    void played;
+  }
+
+  function startRound() {
+    game.start();
+    $("start-overlay").classList.add("hidden");
+    $("end-overlay").classList.add("hidden");
+    $("guess").value = "";
+    render();
+    $("guess").focus();
+    if (timer) clearInterval(timer);
+    timer = setInterval(function () {
+      game.tick(100);
+      render();
+      if (game.state.status === "over") {
+        clearInterval(timer);
+        showEnd();
+      }
+    }, 100);
+  }
+
+  function showEnd() {
+    const s = game.state;
+    $("final-score").textContent = s.score;
+    $("final-words").textContent = Math.max(0, s.chain.length - 1);
+    $("final-streak").textContent = s.bestStreak;
+    $("final-longest").textContent = game.longestWord() || "\u2014";
+    let note = "";
+    if (s.score > best) {
+      best = s.score;
+      try { localStorage.setItem("chain-reaction-best", String(best)); } catch (e) {}
+      $("best").textContent = best;
+      note = "New best score! Nice chaining.";
+    } else if (s.score >= 100) note = "Over 100 — sharp chain work.";
+    else if (s.score >= 50) note = "Solid round. Longer words and streaks pay more.";
+    else note = "Warm-up round — the streak multiplier is where the points live.";
+    $("end-note").textContent = note;
+    $("end-overlay").classList.remove("hidden");
+  }
+
+  $("start-btn").addEventListener("click", startRound);
+  $("again-btn").addEventListener("click", startRound);
+  $("go").addEventListener("click", function () {
+    game.submit($("guess").value);
+    $("guess").value = "";
+    render();
+    $("guess").focus();
+  });
+  $("guess").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") {
+      game.submit($("guess").value);
+      $("guess").value = "";
+      render();
+    }
+  });
+  $("swap").addEventListener("click", function () {
+    game.swap();
+    render();
+    $("guess").focus();
+  });
+  render();
+}
+</script>
+</body>
+</html>
